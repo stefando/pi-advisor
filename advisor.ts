@@ -49,6 +49,7 @@ import {
 	parseModelRef,
 	RECOMMENDED_CONTEXT_CHARS,
 	readConfig,
+	THINKING_LEVELS,
 	writeConfig,
 	type AdvisorConfig,
 	type AdvisorTrigger,
@@ -268,7 +269,7 @@ const ADVISOR_SUBCOMMANDS: { value: string; description: string }[] = [
 	{ value: "turns", description: "Review every N turns (1-50) — cadence by work, not clock" },
 	{ value: "pause", description: "mid_pause quiet period before early-warning review (4s|500ms)" },
 	{ value: "cache", description: "Prompt-cache retention: short (5m) | long (1h) | none" },
-	{ value: "thinking", description: "Set the advisor thinking effort (off|minimal|low|medium|high|xhigh)" },
+	{ value: "thinking", description: "Set the advisor thinking effort (off|minimal|low|medium|high|xhigh|max)" },
 	{ value: "triggers", description: "Toggle review triggers (default: turn_end, tool_error)" },
 	{ value: "instructions", description: "Manage project + global advisor guidance and active mode" },
 	{ value: "review", description: "Re-review the recent transcript now" },
@@ -341,6 +342,15 @@ export function completeAdvisorArgs(arg: string, enabled: string[] = config.trig
 
 	const head = completed[0];
 
+	// `thinking <off|minimal|low|medium|high|xhigh|max>`
+	if (head === "thinking" && completed.length === 1) {
+		const candidates = [
+			{ value: "off", description: "Disable advisor thinking" },
+			...THINKING_LEVELS.map((lvl) => ({ value: lvl, description: `Set thinking effort to ${lvl}` })),
+		];
+		return buildItems([completed[0]], partial, candidates);
+	}
+
 	// `triggers [name]` — depth 2 offers the toggleable trigger names.
 	if ((head === "triggers" || head === "trigger") && completed.length === 1) {
 		const candidates = ADVISOR_TRIGGERS.map((t) => ({
@@ -409,7 +419,7 @@ async function handleAdvisorCommand(
 				"  /advisor cache [short|long|none]",
 				"                          Prompt-cache TTL: short=5m (default), long=1h for",
 				"                          sparse review cadences, none=disable cache + affinity",
-				"  /advisor thinking <off|minimal|low|medium|high|xhigh>",
+				"  /advisor thinking <off|minimal|low|medium|high|xhigh|max>",
 				"                          Set the advisor's thinking effort (off = disabled)",
 				"  /advisor triggers [name] Toggle review triggers (default: turn_end, tool_error)",
 				"                          Options: turn_end, tool_error, tool_result,",
@@ -767,6 +777,7 @@ async function handleTriggers(ctx: ExtensionCommandContext, _rest: string): Prom
 		) => {
 			return new TriggersSelectorComponent(theme, config.triggers, done);
 		},
+		{ blocked: { kind: "question", message: "Select advisor triggers" } },
 	);
 	if (result.cancelled) {
 		ctx.ui.notify("Triggers unchanged.", "info");
@@ -782,7 +793,7 @@ function handleThinking(ctx: ExtensionCommandContext, rest: string): void {
 	if (!arg) {
 		ctx.ui.notify(
 			`Thinking: ${config.thinking ? `on (${config.thinkingLevel})` : "off"}.\n` +
-				`Usage: /advisor thinking <off|minimal|low|medium|high|xhigh>`,
+				`Usage: /advisor thinking <off|minimal|low|medium|high|xhigh|max>`,
 			"info",
 		);
 		return;
@@ -791,9 +802,8 @@ function handleThinking(ctx: ExtensionCommandContext, rest: string): void {
 		updateConfig(ctx, (c) => ({ ...c, thinking: false }), "Advisor thinking off.");
 		return;
 	}
-	const levels = ["minimal", "low", "medium", "high", "xhigh"] as const;
-	if (!(levels as readonly string[]).includes(arg)) {
-		ctx.ui.notify(`Unknown thinking level: "${arg}". Use off, minimal, low, medium, high, or xhigh.`, "error");
+	if (!(THINKING_LEVELS as readonly string[]).includes(arg)) {
+		ctx.ui.notify(`Unknown thinking level: "${arg}". Use off, minimal, low, medium, high, xhigh, or max.`, "error");
 		return;
 	}
 	updateConfig(
@@ -1039,6 +1049,7 @@ async function showPicker(ctx: ExtensionCommandContext): Promise<void> {
 		) => {
 			return new AdvisorModelSelectorComponent(theme, models, current, done);
 		},
+		{ blocked: { kind: "question", message: "Select advisor model" } },
 	);
 
 	if (result.cancelled) {

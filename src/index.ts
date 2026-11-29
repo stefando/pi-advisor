@@ -169,7 +169,7 @@ export interface AdvisorConfig {
 	 * option (only honoured when the advisor model declares `reasoning: true`). */
 	thinking: boolean;
 	/** Thinking effort when `thinking` is on. */
-	thinkingLevel: "minimal" | "low" | "medium" | "high" | "xhigh";
+	thinkingLevel: "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 	/** Approximate char budget for the advisor's persistent conversation of
 	 *  recent session updates + its own review turns. Kept append-only across
 	 *  reviews so consecutive requests share a byte-identical prefix (provider
@@ -328,7 +328,7 @@ function normalizeTriggers(raw: unknown): AdvisorTrigger[] {
 	return arr.length > 0 ? arr : [...DEFAULT_TRIGGERS];
 }
 
-const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh"] as const;
+export const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 function isThinkingLevel(v: unknown): v is AdvisorConfig["thinkingLevel"] {
 	return typeof v === "string" && (THINKING_LEVELS as readonly string[]).includes(v);
 }

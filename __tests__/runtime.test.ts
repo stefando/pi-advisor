@@ -62,7 +62,7 @@ type ReviewFn = (
 	auth: AdvisorAuth,
 	cwd: string,
 	signal: AbortSignal,
-	config: { maxToolRounds: number; thinking: boolean; thinkingLevel: "minimal" | "low" | "medium" | "high" | "xhigh"; systemPrompt?: string; onUsage?: (usage: AssistantMessage["usage"]) => void; sessionId?: string; cacheRetention?: "none" | "short" | "long" },
+	config: { maxToolRounds: number; thinking: boolean; thinkingLevel: "minimal" | "low" | "medium" | "high" | "xhigh" | "max"; systemPrompt?: string; onUsage?: (usage: AssistantMessage["usage"]) => void; sessionId?: string; cacheRetention?: "none" | "short" | "long" },
 	history?: Message[],
 ) => Promise<AdvisorReviewResult>;
 

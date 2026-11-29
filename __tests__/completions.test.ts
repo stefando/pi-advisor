@@ -140,4 +140,11 @@ describe("completeAdvisorArgs — tokenization edge cases", () => {
 		// value still uses the canonical plural path prefix (trigger).
 		expect(items!.find((i) => i.label === "input")!.value).toBe("trigger input");
 	});
+
+	it("suggests thinking levels including 'max' after 'thinking '", () => {
+		const items = completeAdvisorArgs("thinking ", ENABLED_DEFAULT);
+		expect(items).not.toBeNull();
+		expect(items!.map((i) => i.label)).toEqual(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+		expect(items!.find((i) => i.label === "max")!.value).toBe("thinking max");
+	});
 });

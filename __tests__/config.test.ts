@@ -73,6 +73,8 @@ describe("normalizeConfig", () => {
 		const c = normalizeConfig({ thinking: true, thinkingLevel: "high" });
 		expect(c.thinking).toBe(true);
 		expect(c.thinkingLevel).toBe("high");
+		const m = normalizeConfig({ thinking: true, thinkingLevel: "max" });
+		expect(m.thinkingLevel).toBe("max");
 	});
 
 	it("interrupting defaults to true (all advice interrupts)", () => {

@@ -236,9 +236,9 @@ export class TriggersSelectorComponent implements Component {
 	private footer(): string {
 		const on = ADVISOR_TRIGGERS.filter((t) => this.selected.has(t));
 		const parts = [
-			`${keyText("tui.select.up" as never)}/${keyText("tui.select.down" as never)} move`,
+			`${keyText("tui.select.up")}/${keyText("tui.select.down")} move`,
 			"tab toggle",
-			`${keyText("tui.select.confirm" as never)} save`,
+			`${keyText("tui.select.confirm")} save`,
 			"esc cancel",
 			`${on.length} on`,
 		];
@@ -433,8 +433,8 @@ export class AdvisorModelSelectorComponent implements Component {
 		const cur = this.currentRef ? `current: ${this.currentRef}` : "current: none";
 		const match = this.searchInput.getValue() ? `${this.filteredItems.length - 1 <= 0 ? 0 : this.filteredItems.length - (this.filteredItems[0]?.none ? 1 : 0)} match` : `${total} models · ${reasoning} reasoning`;
 		const parts = [
-			`${keyText("tui.select.up" as never)}/${keyText("tui.select.down" as never)} move`,
-			`${keyText("tui.select.confirm" as never)} select`,
+			`${keyText("tui.select.up")}/${keyText("tui.select.down")} move`,
+			`${keyText("tui.select.confirm")} select`,
 			"esc cancel",
 			match,
 		];

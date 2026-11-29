@@ -125,7 +125,7 @@ export function fakeTurn(
 		cwd?: string;
 		maxToolRounds?: number;
 		thinking?: boolean;
-		thinkingLevel?: "minimal" | "low" | "medium" | "high" | "xhigh";
+		thinkingLevel?: "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 		systemPrompt?: string;
 	} = {},
 ): FakeTurnArgs {
