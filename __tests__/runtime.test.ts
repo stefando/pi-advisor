@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { AdvisorRuntime, deliveryOptions } from "../src/runtime.js";
+import { AdvisorRuntime, deliveryOptions, makeHost } from "../src/runtime.js";
 import type { Api, AssistantMessage, Message, Model, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
@@ -62,7 +62,7 @@ type ReviewFn = (
 	auth: AdvisorAuth,
 	cwd: string,
 	signal: AbortSignal,
-	config: { maxToolRounds: number; thinking: boolean; thinkingLevel: "minimal" | "low" | "medium" | "high" | "xhigh" | "max"; systemPrompt?: string; onUsage?: (usage: AssistantMessage["usage"]) => void; sessionId?: string; cacheRetention?: "none" | "short" | "long" },
+	config: { maxToolRounds: number; thinking: boolean; thinkingLevel: "minimal" | "low" | "medium" | "high" | "xhigh" | "max"; systemPrompt?: string; onUsage?: (usage: AssistantMessage["usage"], model?: Model<Api>) => void; sessionId?: string; cacheRetention?: "none" | "short" | "long" },
 	history?: Message[],
 ) => Promise<AdvisorReviewResult>;
 
@@ -102,7 +102,8 @@ function makeRuntime(
 	config: Partial<{ maxRetries: number; contextChars: number; advisorModel: string | null; enabled: boolean; turnInterval: number; syncLag: number; triggers: AdvisorTrigger[]; midPauseMs: number; cacheRetention: "none" | "short" | "long" }> = {},
 ) {
 	const sendAdvice = vi.fn(async (_notes: AdvisorNote[], _model: string, _opts?: { forceNonTriggering?: boolean }) => {});
-	const host = { sendAdvice };
+	const recordUsage = vi.fn((_model: Model<Api>, _usage: AssistantMessage["usage"]) => {});
+	const host = { sendAdvice, recordUsage };
 	const rt = new AdvisorRuntime(
 		host as never,
 		{
@@ -621,6 +622,29 @@ describe("AdvisorRuntime — history prefix (prompt-cache invariants)", () => {
 		await rt.onTurnEnd(t.message as AgentMessage, t.toolResults, [], ctx);
 		await settle(rt);
 		expect(rt.lastUsage).toEqual(usage);
+	});
+
+	it("forwards each advisor call's usage and model to host.recordUsage (pi.appendUsage)", async () => {
+		const usage = { input: 10, output: 2, cacheRead: 0, cacheWrite: 0 } as AssistantMessage["usage"];
+		const review: ReviewFn = async (_t, m, _a, _c, _s, cfg) => {
+			cfg.onUsage?.(usage, m);
+			return { advise: null, rounds: 0 };
+		};
+		const { rt, ctx, host } = makeRuntime(review);
+		const t = turn("x");
+		await rt.onTurnEnd(t.message as AgentMessage, t.toolResults, [], ctx);
+		await settle(rt);
+		expect(host.recordUsage).toHaveBeenCalledTimes(1);
+		expect(host.recordUsage).toHaveBeenCalledWith(FAKE_MODEL, usage);
+	});
+
+	it("makeHost records usage through pi.appendUsage and tolerates pi without it", () => {
+		const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } as AssistantMessage["usage"];
+		const appendUsage = vi.fn();
+		makeHost({ sendMessage: () => {}, appendUsage }).recordUsage?.(FAKE_MODEL, usage);
+		expect(appendUsage).toHaveBeenCalledWith({ kind: "advisor", provider: FAKE_MODEL.provider, model: FAKE_MODEL.id, usage });
+		// pi <1.8 has no appendUsage: recording is a no-op, not a throw.
+		expect(() => makeHost({ sendMessage: () => {} }).recordUsage?.(FAKE_MODEL, usage)).not.toThrow();
 	});
 
 	it("accumulates session-wide usage totals (aggregate cache-hit rate) across reviews", async () => {

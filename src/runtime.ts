@@ -63,6 +63,9 @@ export interface AdvisorRuntimeHost {
 	 *  `triggerTurn` regardless of severity, so a settled review can never start
 	 *  another agent run and re-trigger `agent_settled` (review→advice→run loop). */
 	sendAdvice(notes: AdvisorNote[], model: string, opts?: { forceNonTriggering?: boolean }): Promise<void>;
+	/** Record one advisor model call's usage in the primary session (pi ≥1.8
+	 *  `pi.appendUsage`), so pi's footer cost and `/session` stats count it. */
+	recordUsage?(model: Model<Api>, usage: AssistantMessage["usage"]): void;
 }
 
 /** Context the runtime needs to resolve the advisor model/auth and run a
@@ -791,7 +794,8 @@ export class AdvisorRuntime {
 			sessionId: this.#sessionId,
 			cacheRetention: this.config.cacheRetention,
 			complete: turn.complete,
-			onUsage: (usage) => {
+			onUsage: (usage, model) => {
+				this.host.recordUsage?.(model, usage);
 				this.#lastUsage = usage;
 				const t = this.#usageTotals;
 				t.reviews++;
@@ -899,10 +903,20 @@ export function makeHost(
 			},
 			options?: { triggerTurn?: boolean; deliverAs?: "steer" | "followUp" | "nextTurn" },
 		) => void | Promise<void>;
+		appendUsage?: (record: {
+			kind: string;
+			provider: string;
+			model: string;
+			usage: AssistantMessage["usage"];
+			note?: string;
+		}) => void;
 	},
 	getInterrupting: () => boolean = () => false,
-): Pick<AdvisorRuntimeHost, "sendAdvice"> {
+): AdvisorRuntimeHost {
 	return {
+		recordUsage: (model, usage) => {
+			pi.appendUsage?.({ kind: "advisor", provider: model.provider, model: model.id, usage });
+		},
 		sendAdvice: async (notes, model, opts) => {
 			const content = formatAdvisorBatchContent(notes);
 			const details: AdvisorMessageDetails = { notes, model };
