@@ -261,6 +261,8 @@ interface ModelItem {
 	provider: string;
 	modelId: string;
 	modelName: string;
+	label?: string;
+	rank?: number;
 	reasoning: boolean;
 	vision: boolean;
 	none?: boolean;
@@ -270,6 +272,8 @@ interface PickableModel {
 	provider: string;
 	id: string;
 	name: string;
+	label?: string;
+	rank?: number;
 	reasoning?: boolean;
 	input?: ("text" | "image")[];
 	contextWindow?: number;
@@ -410,11 +414,13 @@ export class AdvisorModelSelectorComponent implements Component {
 			provider: m.provider,
 			modelId: m.id,
 			modelName: m.name || m.id,
+			label: m.label,
+			rank: m.rank,
 			reasoning: !!m.reasoning,
 			vision: !!(m.input && m.input.includes("image")),
 		});
 		const all = models.map(make);
-		// Sort: current first, then reasoning-capable, then by ref (stable).
+		// Sort: current first, then reasoning-capable, then model rank, then by ref (stable).
 		all.sort((a, b) => {
 			const aCur = a.ref === currentRef ? 0 : 1;
 			const bCur = b.ref === currentRef ? 0 : 1;
@@ -422,6 +428,9 @@ export class AdvisorModelSelectorComponent implements Component {
 			const aR = a.reasoning ? 0 : 1;
 			const bR = b.reasoning ? 0 : 1;
 			if (aR !== bR) return aR - bR;
+			const aRank = typeof a.rank === "number" && Number.isFinite(a.rank) ? a.rank : Number.POSITIVE_INFINITY;
+			const bRank = typeof b.rank === "number" && Number.isFinite(b.rank) ? b.rank : Number.POSITIVE_INFINITY;
+			if (aRank !== bRank) return aRank - bRank;
 			return (a.ref ?? "").localeCompare(b.ref ?? "");
 		});
 		return [none, ...all];
@@ -444,7 +453,19 @@ export class AdvisorModelSelectorComponent implements Component {
 	private refresh(): void {
 		const query = this.searchInput.getValue();
 		this.filteredItems = query
-			? fuzzyFilter(this.allItems, query, (i) => `${i.provider} ${i.modelId} ${i.ref ?? "none"} ${i.modelName}`)
+			? fuzzyFilter(
+					this.allItems,
+					query,
+					(i) => `${i.provider} ${i.modelId} ${i.ref ?? "none"} ${i.modelName}${i.label ? ` ${i.label}` : ""}`,
+					(i) => {
+						if (i.none) return 50;
+						let penalty = i.reasoning ? 0 : 10;
+						if (typeof i.rank === "number" && Number.isFinite(i.rank)) {
+							penalty += Math.max(0, i.rank);
+						}
+						return penalty;
+					},
+				)
 			: this.allItems;
 		this.selectedIndex = Math.min(this.selectedIndex, Math.max(0, this.filteredItems.length - 1));
 		this.updateList();
@@ -472,7 +493,7 @@ export class AdvisorModelSelectorComponent implements Component {
 				label = this.theme.fg("warning", item.modelName);
 			} else {
 				const id = selected ? this.theme.fg("accent", item.modelId) : item.modelId;
-				const provider = this.theme.fg("muted", ` [${item.provider}]`);
+				const provider = this.theme.fg("muted", ` [${item.provider}${item.label ? ` · ${item.label}` : ""}]`);
 				const badges: string[] = [];
 				if (item.reasoning) badges.push(this.theme.fg("success", "🧠"));
 				if (item.vision) badges.push(this.theme.fg("accent", "🖼️"));

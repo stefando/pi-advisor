@@ -114,4 +114,20 @@ describe("AdvisorModelSelectorComponent", () => {
 		// A real model is highlighted instead.
 		expect(out).toMatch(/→ \S+/);
 	});
+
+	it("orders by pi 1.9 model rank, displays label, and demotes higher-rank matches when filtering", () => {
+		const ranked = [
+			{ provider: "llama", id: "qwen-cache", name: "Qwen Cache", label: "hf cache", rank: 4, reasoning: true, input: ["text" as const] },
+			{ provider: "llama", id: "qwen-preset", name: "Qwen Preset", label: "preset", rank: 0, reasoning: true, input: ["text" as const] },
+		];
+		const c = new AdvisorModelSelectorComponent(fakeTheme, ranked, null, () => {});
+		const initial = c.render(80).join("\n");
+		expect(initial).toContain("[llama · preset]");
+		expect(initial).toContain("[llama · hf cache]");
+		expect(initial.indexOf("qwen-preset")).toBeLessThan(initial.indexOf("qwen-cache"));
+
+		for (const ch of "qwen") c.handleInput(ch);
+		const filtered = c.render(80).join("\n");
+		expect(filtered.indexOf("qwen-preset")).toBeLessThan(filtered.indexOf("qwen-cache"));
+	});
 });
